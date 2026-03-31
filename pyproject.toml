@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "obsidian-mcp"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "markdown-semantic-retriever @ file:///Users/mark/Repos/markdown-semantic-retriever",
+    "mcp>=1.26.0",
+]
+
+[project.scripts]
+obsidian-mcp-server = "obsidian_mcp.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["obsidian_mcp*"]

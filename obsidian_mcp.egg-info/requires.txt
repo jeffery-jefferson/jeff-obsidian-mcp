@@ -1,0 +1,2 @@
+markdown-semantic-retriever @ file:///Users/mark/Repos/markdown-semantic-retriever
+mcp>=1.26.0

@@ -1,0 +1,9 @@
+pyproject.toml
+obsidian_mcp/__init__.py
+obsidian_mcp/mcp_server.py
+obsidian_mcp.egg-info/PKG-INFO
+obsidian_mcp.egg-info/SOURCES.txt
+obsidian_mcp.egg-info/dependency_links.txt
+obsidian_mcp.egg-info/entry_points.txt
+obsidian_mcp.egg-info/requires.txt
+obsidian_mcp.egg-info/top_level.txt
