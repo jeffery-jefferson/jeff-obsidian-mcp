@@ -1,7 +1,7 @@
 """
 mcp_server.py — STDIO MCP server exposing vault search tools.
 
-Configure in ~/.claude/settings.json:
+Configure in ~/.claude/settings.json (macOS/Linux):
 {
   "mcpServers": {
     "obsidian": {
@@ -10,6 +10,20 @@ Configure in ~/.claude/settings.json:
       "env": {
         "VAULT_PATH": "/absolute/path/to/vault",
         "DB_PATH": "/absolute/path/to/vectors.db"
+      }
+    }
+  }
+}
+
+Configure in %APPDATA%\\Claude\\settings.json (Windows):
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "C:\\path\\to\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "obsidian_mcp.mcp_server"],
+      "env": {
+        "VAULT_PATH": "C:\\absolute\\path\\to\\vault",
+        "DB_PATH": "C:\\absolute\\path\\to\\vectors.db"
       }
     }
   }
@@ -29,8 +43,16 @@ import mcp.types as types
 from markdown_semantic_retriever.retriever import HybridRetriever, _format_results
 from markdown_semantic_retriever.indexer import run_full
 
+def _default_db_path() -> str:
+    """Return a platform-appropriate default path for the vector database."""
+    if sys.platform == "win32":
+        local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return str(Path(local_app_data) / "obsidian-mcp" / "vectors.db")
+    return str(Path.home() / ".local" / "share" / "obsidian-mcp" / "vectors.db")
+
+
 VAULT_PATH = os.environ.get("VAULT_PATH", "")
-DB_PATH = os.environ.get("DB_PATH", "vectors.db")
+DB_PATH = os.environ.get("DB_PATH", _default_db_path())
 
 app = Server("obsidian-retriever")
 _retriever: Optional[HybridRetriever] = None

@@ -7,7 +7,7 @@ name = "obsidian-mcp"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "markdown-semantic-retriever @ file:///Users/mark/Repos/markdown-semantic-retriever",
+    "markdown-semantic-retriever @ git+https://github.com/jeffery-jefferson/jeff-markdown-semantic-retriever",
     "mcp>=1.26.0",
 ]
 
