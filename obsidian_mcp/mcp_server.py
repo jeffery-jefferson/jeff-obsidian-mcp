@@ -41,7 +41,7 @@ from mcp.types import TextContent, Tool
 import mcp.types as types
 
 from markdown_semantic_retriever.retriever import HybridRetriever, _format_results
-from markdown_semantic_retriever.indexer import run_full
+from markdown_semantic_retriever.indexer import run_full, run_incremental
 
 def _default_db_path() -> str:
     """Return a platform-appropriate default path for the vector database."""
@@ -134,6 +134,78 @@ async def list_tools() -> list[Tool]:
                 "required": ["topic"],
             },
         ),
+        Tool(
+            name="obsidian_write_note",
+            description=(
+                "Create or overwrite a note in the vault. "
+                "The index is updated incrementally after writing."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "Relative path within vault (e.g. 'folder/my-note.md'). "
+                                       "Must end with .md",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "Full markdown content to write to the note.",
+                    },
+                },
+                "required": ["file_path", "content"],
+            },
+        ),
+        Tool(
+            name="obsidian_append_to_note",
+            description="Append text to the end of an existing note (creates the note if absent).",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "Relative path within vault (e.g. 'folder/my-note.md')",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "Text to append. A blank line is inserted before it.",
+                    },
+                },
+                "required": ["file_path", "content"],
+            },
+        ),
+        Tool(
+            name="obsidian_delete_note",
+            description="Delete a note from the vault by its relative file path.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "Relative path within vault (e.g. 'folder/old-note.md')",
+                    }
+                },
+                "required": ["file_path"],
+            },
+        ),
+        Tool(
+            name="obsidian_move_note",
+            description="Move or rename a note within the vault.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "source_path": {
+                        "type": "string",
+                        "description": "Current relative path of the note",
+                    },
+                    "dest_path": {
+                        "type": "string",
+                        "description": "New relative path for the note",
+                    },
+                },
+                "required": ["source_path", "dest_path"],
+            },
+        ),
     ]
 
 
@@ -204,6 +276,59 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             lines.append(f"> {res.chunk_text[:500]}")
             lines.append("")
         return [TextContent(type="text", text="\n".join(lines))]
+
+    elif name == "obsidian_write_note":
+        file_path = arguments["file_path"]
+        content = arguments["content"]
+        if not VAULT_PATH:
+            return [TextContent(type="text", text="Error: VAULT_PATH is not configured.")]
+        abs_path = Path(VAULT_PATH) / file_path
+        abs_path.parent.mkdir(parents=True, exist_ok=True)
+        abs_path.write_text(content, encoding="utf-8")
+        if Path(DB_PATH).exists():
+            run_incremental(Path(VAULT_PATH), DB_PATH)
+        return [TextContent(type="text", text=f"Written: {file_path}")]
+
+    elif name == "obsidian_append_to_note":
+        file_path = arguments["file_path"]
+        content = arguments["content"]
+        if not VAULT_PATH:
+            return [TextContent(type="text", text="Error: VAULT_PATH is not configured.")]
+        abs_path = Path(VAULT_PATH) / file_path
+        abs_path.parent.mkdir(parents=True, exist_ok=True)
+        existing = abs_path.read_text(encoding="utf-8") if abs_path.exists() else ""
+        separator = "\n\n" if existing and not existing.endswith("\n\n") else ""
+        abs_path.write_text(existing + separator + content, encoding="utf-8")
+        if Path(DB_PATH).exists():
+            run_incremental(Path(VAULT_PATH), DB_PATH)
+        return [TextContent(type="text", text=f"Appended to: {file_path}")]
+
+    elif name == "obsidian_delete_note":
+        file_path = arguments["file_path"]
+        if not VAULT_PATH:
+            return [TextContent(type="text", text="Error: VAULT_PATH is not configured.")]
+        abs_path = Path(VAULT_PATH) / file_path
+        if not abs_path.exists():
+            return [TextContent(type="text", text=f"Note not found: {file_path}")]
+        abs_path.unlink()
+        if Path(DB_PATH).exists():
+            run_incremental(Path(VAULT_PATH), DB_PATH)
+        return [TextContent(type="text", text=f"Deleted: {file_path}")]
+
+    elif name == "obsidian_move_note":
+        source_path = arguments["source_path"]
+        dest_path = arguments["dest_path"]
+        if not VAULT_PATH:
+            return [TextContent(type="text", text="Error: VAULT_PATH is not configured.")]
+        src = Path(VAULT_PATH) / source_path
+        dst = Path(VAULT_PATH) / dest_path
+        if not src.exists():
+            return [TextContent(type="text", text=f"Source not found: {source_path}")]
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+        if Path(DB_PATH).exists():
+            run_incremental(Path(VAULT_PATH), DB_PATH)
+        return [TextContent(type="text", text=f"Moved: {source_path} → {dest_path}")]
 
     return [TextContent(type="text", text=f"Unknown tool: {name}")]
 
